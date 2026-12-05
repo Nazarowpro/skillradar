@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Радар навыков</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@500;700&family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#12102a;--card:#1d1a3d;--line:#2e2a5c;--text:#eeebff;--mute:#9c97c4;--gap:#ffb547;--ok:#5ce1ff;--bad:#ff7a8a;
+--h:'Unbounded','Trebuchet MS',sans-serif;--b:'Manrope','Segoe UI',system-ui,sans-serif}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg);color:var(--text);font-family:var(--b);-webkit-font-smoothing:antialiased}
+body{padding:18px 16px calc(28px + env(safe-area-inset-bottom,0px));max-width:520px;margin:0 auto}
+h1,h2,.num{font-family:var(--h);font-weight:700}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.top h1{font-size:19px;line-height:1.25}
+.top p{color:var(--mute);font-size:13px;margin-top:4px}
+.lvl{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:8px 12px;text-align:center;flex:none}
+.lvl b{font-family:var(--h);font-size:20px;color:var(--gap);display:block}
+.lvl span{font-size:11px;color:var(--mute)}
+.xp{height:6px;background:var(--line);border-radius:3px;margin:14px 0 2px;overflow:hidden}
+.xp i{display:block;height:100%;background:linear-gradient(90deg,var(--gap),var(--ok));border-radius:3px}
+.xpt{font-size:12px;color:var(--mute)}
+.radar{margin:6px auto 0;display:block;width:100%;max-width:380px;overflow:visible}
+.ring{fill:none;stroke:var(--line);stroke-width:1}
+.axis{stroke:var(--line);stroke-width:1}
+.shape{fill:rgba(92,225,255,.22);stroke:var(--ok);stroke-width:2.2;stroke-linejoin:round}
+.lab{font:600 10.5px var(--b);fill:var(--mute)}
+.lab.on{fill:var(--text)}
+.lab.cur{fill:var(--gap)}
+.sweep{transform-origin:200px 190px;animation:sw 1.6s ease-out 1}
+@keyframes sw{from{transform:rotate(-200deg);opacity:0}30%{opacity:1}to{transform:rotate(0);opacity:1}}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:6px 0 18px}
+.stats div{background:var(--card);border-radius:12px;padding:10px 6px;text-align:center}
+.stats .num{font-size:20px;display:block}
+.stats span{font-size:11px;color:var(--mute)}
+.quest{background:linear-gradient(160deg,#2b2352,#1d1a3d);border:1px solid var(--gap);border-radius:18px;padding:16px}
+.quest h2{font-size:15px;margin-bottom:4px}
+.quest .sk{color:var(--gap)}
+.quest p{font-size:13.5px;line-height:1.5;color:#d8d3f7;margin:8px 0}
+.steps{list-style:none;padding:0;margin:10px 0 14px}
+.steps li{display:flex;gap:10px;font-size:13.5px;line-height:1.45;padding:8px 0;border-top:1px solid var(--line)}
+.steps li::before{content:"";flex:none;width:16px;height:16px;border-radius:50%;border:2px solid var(--gap);margin-top:2px}
+.btn{width:100%;border:0;border-radius:14px;padding:14px;font:800 15px var(--b);background:var(--gap);color:#2a1b00;cursor:pointer}
+.btn:active{transform:scale(.98)}
+.btn:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.note{font-size:12px;color:var(--mute);text-align:center;margin-top:8px}
+h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
+.list{display:flex;flex-direction:column;gap:8px}
+.row{background:var(--card);border-radius:12px;padding:11px 13px}
+.row .l{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.row .l em{font-style:normal;font-size:12px;color:var(--mute);font-weight:400}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:8px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:var(--bad)}
+.row.ok .bar i{background:var(--ok)}
+.row.ok .l span::before{content:"✓ ";color:var(--ok)}
+.empty{color:var(--mute);font-size:13.5px;padding:6px 2px}
+@media (prefers-reduced-motion:reduce){.sweep{animation:none}}
+</style>
+</head>
+<body>
+<div class="top">
+  <div><h1 id="hi">Радар навыков</h1><p id="sub"></p></div>
+  <div class="lvl"><b id="lv">1</b><span>уровень</span></div>
+</div>
+<div class="xp"><i id="xpb"></i></div>
+<div class="xpt" id="xpt"></div>
+
+<svg class="radar" viewBox="0 0 400 380" role="img" aria-label="Радар навыков" id="radar"></svg>
+
+<div class="stats">
+  <div><span class="num" id="s1">0</span><span>закрыто</span></div>
+  <div><span class="num" id="s2">0</span><span>пробелов</span></div>
+  <div><span class="num" id="s3">0%</span><span>готовность</span></div>
+</div>
+
+<div class="quest" id="quest">
+  <h2>Задание недели: <span class="sk" id="qsk"></span></h2>
+  <p id="qtxt"></p>
+  <ul class="steps" id="steps"></ul>
+  <button class="btn" id="go">Сдать результат в чат</button>
+  <div class="note">Бот проверит работу и задаст вопрос. Очки дадут только после проверки.</div>
+</div>
+
+<h3>Что ищут работодатели</h3>
+<div class="list" id="list"></div>
+
+<script>
+const tg = window.Telegram && Telegram.WebApp;
+if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#12102a'); tg.setBackgroundColor && tg.setBackgroundColor('#12102a'); }
+
+// Данные приходят от бота в параметре ?d=<base64url(JSON)>. Без него показывается демо.
+const DEMO = {name:"Алекс", specialty:"Фронтенд-разработчик", months:24,
+  have:["HTML/CSS","JavaScript","Git"], closed:["React"],
+  gaps:[{s:"TypeScript",n:9,t:12},{s:"Тестирование",n:6,t:12},{s:"Next.js",n:5,t:12},{s:"REST API",n:4,t:12}],
+  current:"TypeScript", streak:3, xp:0,
+  quest:"Типизируй небольшой проект. Результат должен запускаться и проходить проверку компилятором.",
+  steps:["Возьми свой самый простой проект на JS и переведи его на TypeScript","Опиши типы для данных, которые приходят с сервера","Залей в GitHub и пришли ссылку боту"]};
+
+function load(){
+  try{
+    let d = new URLSearchParams(location.search).get('d');
+    if(!d) return DEMO;
+    d = d.replace(/-/g,'+').replace(/_/g,'/'); while(d.length%4) d+='=';
+    const bin = atob(d), bytes = Uint8Array.from(bin, c=>c.charCodeAt(0));
+    return Object.assign({}, DEMO, JSON.parse(new TextDecoder().decode(bytes)));
+  }catch(e){ return DEMO; }
+}
+const D = load();
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// Заголовок и уровень
+$('hi').textContent = D.name ? `Привет, ${D.name}` : 'Радар навыков';
+$('sub').textContent = `${D.specialty} · до выпуска ≈ ${Math.round(D.months*4.3)} нед.`;
+const closed = D.closed.length, have = D.have.length;
+const xp = D.xp || (closed*100 + D.streak*10);
+const lvl = Math.floor(xp/200)+1, into = xp%200;
+$('lv').textContent = lvl;
+$('xpb').style.width = (into/2)+'%';
+$('xpt').textContent = `${xp} очков · до следующего уровня ${200-into}`;
+
+// Радар: до 8 осей
+const axes = [];
+D.have.forEach(s=>axes.push({s, v:1, k:'on'}));
+D.closed.forEach(s=>axes.push({s, v:1, k:'on'}));
+D.gaps.forEach(g=>axes.push({s:g.s, v:0.12+0.4*(g.n/g.t), k:g.s===D.current?'cur':'gap'}));
+const A = axes.slice(0,8), N = A.length || 3;
+const cx=200, cy=190, R=120;
+const pt = (i,r)=>{const a=-Math.PI/2+i*2*Math.PI/N;return [cx+Math.cos(a)*r, cy+Math.sin(a)*r]};
+let svg='';
+[.25,.5,.75,1].forEach(f=>{svg+=`<polygon class="ring" points="${A.map((_,i)=>pt(i,R*f).join(',')).join(' ')}"/>`});
+A.forEach((a,i)=>{
+  const [x,y]=pt(i,R); svg+=`<line class="axis" x1="${cx}" y1="${cy}" x2="${x}" y2="${y}"/>`;
+  const [lx,ly]=pt(i,R+16), anc = lx<cx-8?'end':lx>cx+8?'start':'middle';
+  svg+=`<text class="lab ${a.k}" x="${lx}" y="${ly+4}" text-anchor="${anc}">${esc(a.s)}</text>`;
+});
+svg+=`<g class="sweep"><polygon class="shape" points="${A.map((a,i)=>pt(i,R*a.v).join(',')).join(' ')}"/>`;
+A.forEach((a,i)=>{const [x,y]=pt(i,R*a.v);svg+=`<circle cx="${x}" cy="${y}" r="3.5" fill="${a.k==='on'?'#5ce1ff':a.k==='cur'?'#ffb547':'#ff7a8a'}"/>`});
+svg+='</g>';
+$('radar').innerHTML = svg;
+
+// Статистика
+const total = have+closed+D.gaps.length;
+$('s1').textContent = closed;
+$('s2').textContent = D.gaps.length;
+$('s3').textContent = total ? Math.round((have+closed)/total*100)+'%' : '0%';
+
+// Задание
+if(D.current){
+  $('qsk').textContent = D.current;
+  $('qtxt').textContent = D.quest;
+  $('steps').innerHTML = D.steps.map(s=>`<li>${esc(s)}</li>`).join('');
+}else{
+  $('quest').innerHTML = '<h2>Заданий нет</h2><p>Пришли боту вакансии, и он подберёт задание на неделю.</p>';
+}
+$('go') && ($('go').onclick = ()=> tg ? tg.close() : alert('Открой приложение в Telegram'));
+
+// Список навыков
+const rows = [];
+D.closed.forEach(s=>rows.push(`<div class="row ok"><div class="l"><span>${esc(s)}</span><em>закрыто</em></div><div class="bar"><i style="width:100%"></i></div></div>`));
+D.gaps.forEach(g=>rows.push(`<div class="row"><div class="l"><span>${esc(g.s)}</span><em>${g.n} из ${g.t} вакансий</em></div><div class="bar"><i style="width:${Math.round(g.n/g.t*100)}%"></i></div></div>`));
+$('list').innerHTML = rows.length ? rows.join('') : '<div class="empty">Пока пусто. Пришли боту вакансии.</div>';
+</script>
+</body>
+</html>
