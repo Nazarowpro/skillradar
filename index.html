@@ -56,6 +56,10 @@ h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
 .bar i{display:block;height:100%;border-radius:3px;background:var(--bad)}
 .row.ok .bar i{background:var(--ok)}
 .row.ok .l span::before{content:"✓ ";color:var(--ok)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips span{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:13px}
+.chips em{font-style:normal;color:var(--mute);font-size:11px;margin-left:4px}
+.pace{font-size:12.5px;color:var(--mute);margin-top:12px;line-height:1.45}
 .empty{color:var(--mute);font-size:13.5px;padding:6px 2px}
 @media (prefers-reduced-motion:reduce){.sweep{animation:none}}
 </style>
@@ -84,8 +88,13 @@ h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
   <div class="note">Бот проверит работу и задаст вопрос. Очки дадут только после проверки.</div>
 </div>
 
-<h3>Что ищут работодатели</h3>
+<div class="pace" id="pace"></div>
+
+<h3>Чего не хватает</h3>
 <div class="list" id="list"></div>
+
+<h3 id="ch">У тебя уже есть</h3>
+<div class="chips" id="chips"></div>
 
 <script>
 const tg = window.Telegram && Telegram.WebApp;
@@ -95,6 +104,7 @@ if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#1210
 const DEMO = {name:"Алекс", specialty:"Фронтенд-разработчик", months:24,
   have:["HTML/CSS","JavaScript","Git"], closed:["React"],
   gaps:[{s:"TypeScript",n:9,t:12},{s:"Тестирование",n:6,t:12},{s:"Next.js",n:5,t:12},{s:"REST API",n:4,t:12}],
+  covered:[{s:"HTML/CSS",n:10},{s:"JavaScript",n:11},{s:"Git",n:7}], weeks:104,
   current:"TypeScript", streak:3, xp:0,
   quest:"Типизируй небольшой проект. Результат должен запускаться и проходить проверку компилятором.",
   steps:["Возьми свой самый простой проект на JS и переведи его на TypeScript","Опиши типы для данных, которые приходят с сервера","Залей в GitHub и пришли ссылку боту"]};
@@ -114,7 +124,9 @@ const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&
 
 // Заголовок и уровень
 $('hi').textContent = D.name ? `Привет, ${D.name}` : 'Радар навыков';
-$('sub').textContent = `${D.specialty} · до выпуска ≈ ${Math.round(D.months*4.3)} нед.`;
+const weeks = D.weeks || Math.max(1, Math.round(D.months*4.345));
+$('sub').textContent = `${D.specialty} · до выпуска ≈ ${weeks} нед.`;
+$('pace').textContent = `Темп «1 навык в неделю»: до ≈${weeks} закрытых пробелов к выпуску. Закрыл задание, и навык переходит в «уже есть».`;
 const closed = D.closed.length, have = D.have.length;
 const xp = D.xp || (closed*100 + D.streak*10);
 const lvl = Math.floor(xp/200)+1, into = xp%200;
@@ -157,6 +169,10 @@ if(D.current){
   $('quest').innerHTML = '<h2>Заданий нет</h2><p>Пришли боту вакансии, и он подберёт задание на неделю.</p>';
 }
 $('go') && ($('go').onclick = ()=> tg ? tg.close() : alert('Открой приложение в Telegram'));
+
+// Что уже есть
+const have2 = (D.covered && D.covered.length) ? D.covered.map(c=>`<span>${esc(c.s)}<em>в ${c.n} из ${D.gaps.length?D.gaps[0].t:'—'}</em></span>`) : D.have.map(s=>`<span>${esc(s)}</span>`);
+$('chips').innerHTML = have2.length ? have2.join('') : '<div class="empty">Пока ничего. Первый навык закроешь на этой неделе.</div>';
 
 // Список навыков
 const rows = [];
