@@ -85,7 +85,7 @@ h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
   <p id="qtxt"></p>
   <ul class="steps" id="steps"></ul>
   <button class="btn" id="go">Сдать результат в чат</button>
-  <div class="note">Бот проверит работу и задаст вопрос. Очки дадут только после проверки.</div>
+  <div class="note">Бот проверит работу и задаст вопрос. Навык засчитается только после проверки.</div>
 </div>
 
 <div class="pace" id="pace"></div>
@@ -168,7 +168,12 @@ if(D.current){
 }else{
   $('quest').innerHTML = '<h2>Заданий нет</h2><p>Пришли боту вакансии, и он подберёт задание на неделю.</p>';
 }
-$('go') && ($('go').onclick = ()=> tg ? tg.close() : alert('Открой приложение в Telegram'));
+$('go') && ($('go').onclick = ()=>{
+  if(!tg){ alert('Открой приложение в Telegram'); return; }
+  // открываем чат с ботом: он получит /start submit и попросит прислать результат
+  if(D.bot && tg.openTelegramLink) tg.openTelegramLink('https://t.me/'+D.bot+'?start=submit');
+  tg.close();
+});
 
 // Что уже есть
 const have2 = (D.covered && D.covered.length) ? D.covered.map(c=>`<span>${esc(c.s)}<em>в ${c.n} из ${D.gaps.length?D.gaps[0].t:'—'}</em></span>`) : D.have.map(s=>`<span>${esc(s)}</span>`);
