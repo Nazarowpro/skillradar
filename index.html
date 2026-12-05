@@ -46,6 +46,7 @@ h1,h2,.num{font-family:var(--h);font-weight:700}
 .btn{width:100%;border:0;border-radius:14px;padding:14px;font:800 15px var(--b);background:var(--gap);color:#2a1b00;cursor:pointer}
 .btn:active{transform:scale(.98)}
 .btn:focus-visible{outline:3px solid var(--ok);outline-offset:2px}
+.deliver{font-size:13px;color:var(--text);background:rgba(255,181,71,.12);border-radius:10px;padding:9px 12px;margin:-4px 0 14px}
 .note{font-size:12px;color:var(--mute);text-align:center;margin-top:8px}
 h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
 .list{display:flex;flex-direction:column;gap:8px}
@@ -84,6 +85,7 @@ h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
   <h2>Задание недели: <span class="sk" id="qsk"></span></h2>
   <p id="qtxt"></p>
   <ul class="steps" id="steps"></ul>
+  <p class="deliver" id="deliver" hidden></p>
   <button class="btn" id="go">Сдать результат в чат</button>
   <div class="note">Бот проверит работу и задаст вопрос. Навык засчитается только после проверки.</div>
 </div>
@@ -106,7 +108,7 @@ const DEMO = {name:"Алекс", specialty:"Фронтенд-разработч�
   gaps:[{s:"TypeScript",n:9,t:12},{s:"Тестирование",n:6,t:12},{s:"Next.js",n:5,t:12},{s:"REST API",n:4,t:12}],
   covered:[{s:"HTML/CSS",n:10},{s:"JavaScript",n:11},{s:"Git",n:7}], weeks:104,
   current:"TypeScript", streak:3, xp:0,
-  quest:"Типизируй небольшой проект. Результат должен запускаться и проходить проверку компилятором.",
+  quest:"Типизируй небольшой проект. Результат должен запускаться и проходить проверку компилятором.", deliver:"ссылка на репозиторий", hours:"4 ч",
   steps:["Возьми свой самый простой проект на JS и переведи его на TypeScript","Опиши типы для данных, которые приходят с сервера","Залей в GitHub и пришли ссылку боту"]};
 
 function load(){
@@ -165,6 +167,7 @@ if(D.current){
   $('qsk').textContent = D.current;
   $('qtxt').textContent = D.quest;
   $('steps').innerHTML = D.steps.map(s=>`<li>${esc(s)}</li>`).join('');
+  if(D.deliver){ const el=$('deliver'); el.hidden=false; el.textContent = 'Сдать: '+D.deliver+(D.hours?' · '+D.hours:''); }
 }else{
   $('quest').innerHTML = '<h2>Заданий нет</h2><p>Пришли боту вакансии, и он подберёт задание на неделю.</p>';
 }
