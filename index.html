@@ -61,11 +61,39 @@ h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
 .chips span{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:6px 12px;font-size:13px}
 .chips em{font-style:normal;color:var(--mute);font-size:11px;margin-left:4px}
 .pace{font-size:12.5px;color:var(--mute);margin-top:12px;line-height:1.45}
+label{display:block;font:700 13px var(--b);margin:16px 0 6px}
+input,select,textarea{width:100%;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font:15px var(--b)}
+input:focus,select:focus,textarea:focus,.seg button:focus-visible{outline:2px solid var(--ok);outline-offset:1px}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font:600 14px var(--b)}
+.seg button.on{border-color:var(--gap);background:rgba(255,181,71,.15)}
+.hint{color:var(--mute);font-size:13.5px;margin:8px 0 2px;line-height:1.5}
+#onb .btn{margin-top:20px}
+.err{color:var(--bad)}
+.fb{border-radius:14px;padding:12px 14px;margin:14px 0 4px;font-size:14px;line-height:1.5;border:1px solid}
+.fb.ok{border-color:var(--ok);background:rgba(92,225,255,.1)}
+.fb.bad{border-color:var(--gap);background:rgba(255,181,71,.1)}
 .empty{color:var(--mute);font-size:13.5px;padding:6px 2px}
 @media (prefers-reduced-motion:reduce){.sweep{animation:none}}
 </style>
 </head>
 <body>
+<div id="onb" hidden>
+  <h1>Давай познакомимся</h1>
+  <p class="hint">Минута на анкету. Потом бот сам найдёт вакансии и составит твой план.</p>
+  <label>Язык бота</label>
+  <div class="seg" id="lang"><button type="button" data-v="ru" class="on">Русский</button><button type="button" data-v="en">English</button></div>
+  <label for="country">Страна, где хочешь работать</label>
+  <select id="country"><option>Россия</option><option>Казахстан</option><option>Беларусь</option><option>Узбекистан</option><option>Швеция</option><option>Другая</option></select>
+  <label for="city">Город</label><input id="city" placeholder="Например: Санкт-Петербург" autocomplete="off">
+  <label for="spec">Кем хочешь стать</label><input id="spec" placeholder="Медсестра, бухгалтер, фронтенд-разработчик…" autocomplete="off">
+  <label for="months">Месяцев до выпуска</label><input id="months" type="number" inputmode="numeric" min="1" max="120" value="12">
+  <label for="have">Что уже умеешь</label><textarea id="have" rows="3" maxlength="300" placeholder="Через запятую. Если пока ничего, напиши «ничего»"></textarea>
+  <button class="btn" id="sendp">Получить радар</button>
+  <div class="note err" id="err"></div>
+</div>
+<div id="report" hidden>
+<div class="fb" id="fb" hidden></div>
 <div class="top">
   <div><h1 id="hi">Радар навыков</h1><p id="sub"></p></div>
   <div class="lvl"><b id="lv">1</b><span>уровень</span></div>
@@ -86,7 +114,13 @@ h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
   <p id="qtxt"></p>
   <ul class="steps" id="steps"></ul>
   <p class="deliver" id="deliver" hidden></p>
-  <button class="btn" id="go">Сдать результат в чат</button>
+  <button class="btn" id="go">Сдать результат</button>
+  <div id="sform" hidden>
+    <textarea id="res" rows="7" maxlength="1500" placeholder="Опиши, что ты сделал и что получилось. Можно вставить ссылку или текст работы."></textarea>
+    <div class="note" id="cnt">0 / 1500</div>
+    <p class="hint">Есть фото или документ (JPG, PNG, PDF, DOCX)? Закрой приложение и пришли файл боту в чат одним сообщением. Не присылай персональные данные реальных людей.</p>
+    <button class="btn" id="sendr" style="margin-top:10px">Отправить на проверку</button>
+  </div>
   <div class="note">Бот проверит работу и задаст вопрос. Навык засчитается только после проверки.</div>
 </div>
 
@@ -100,6 +134,7 @@ h3{font-family:var(--h);font-size:14px;margin:24px 0 10px}
 
 <script>
 const tg = window.Telegram && Telegram.WebApp;
+const $ = id => document.getElementById(id);
 if (tg) { tg.ready(); tg.expand(); tg.setHeaderColor && tg.setHeaderColor('#12102a'); tg.setBackgroundColor && tg.setBackgroundColor('#12102a'); }
 
 // Данные приходят от бота в параметре ?d=<base64url(JSON)>. Без него показывается демо.
@@ -111,18 +146,13 @@ const DEMO = {name:"Алекс", specialty:"Фронтенд-разработч�
   quest:"Типизируй небольшой проект. Результат должен запускаться и проходить проверку компилятором.", deliver:"ссылка на репозиторий", hours:"4 ч",
   steps:["Возьми свой самый простой проект на JS и переведи его на TypeScript","Опиши типы для данных, которые приходят с сервера","Залей в GitHub и пришли ссылку боту"]};
 
-function load(){
-  try{
-    let d = new URLSearchParams(location.search).get('d');
-    if(!d) return DEMO;
-    d = d.replace(/-/g,'+').replace(/_/g,'/'); while(d.length%4) d+='=';
-    const bin = atob(d), bytes = Uint8Array.from(bin, c=>c.charCodeAt(0));
-    return Object.assign({}, DEMO, JSON.parse(new TextDecoder().decode(bytes)));
-  }catch(e){ return DEMO; }
-}
-const D = load();
-const $ = id => document.getElementById(id);
+function render(D){
 const esc = s => String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// Результат последней проверки
+const fbEl = $('fb');
+if(D.fb){ fbEl.hidden=false; fbEl.className='fb '+(D.fb.ok?'ok':'bad'); fbEl.innerHTML='<b>'+(D.fb.ok?'Принято':'Нужно доработать')+'</b><br>'+esc(D.fb.text); }
+else fbEl.hidden=true;
 
 // Заголовок и уровень
 $('hi').textContent = D.name ? `Привет, ${D.name}` : 'Радар навыков';
@@ -171,12 +201,7 @@ if(D.current){
 }else{
   $('quest').innerHTML = '<h2>Заданий нет</h2><p>Пришли боту вакансии, и он подберёт задание на неделю.</p>';
 }
-$('go') && ($('go').onclick = ()=>{
-  if(!tg){ alert('Открой приложение в Telegram'); return; }
-  // открываем чат с ботом: он получит /start submit и попросит прислать результат
-  if(D.bot && tg.openTelegramLink) tg.openTelegramLink('https://t.me/'+D.bot+'?start=submit');
-  tg.close();
-});
+$('go').onclick = () => { $('sform').hidden = false; $('go').hidden = true; $('res').focus(); };
 
 // Что уже есть
 const have2 = (D.covered && D.covered.length) ? D.covered.map(c=>`<span>${esc(c.s)}<em>в ${c.n} из ${D.gaps.length?D.gaps[0].t:'—'}</em></span>`) : D.have.map(s=>`<span>${esc(s)}</span>`);
@@ -187,6 +212,56 @@ const rows = [];
 D.closed.forEach(s=>rows.push(`<div class="row ok"><div class="l"><span>${esc(s)}</span><em>закрыто</em></div><div class="bar"><i style="width:100%"></i></div></div>`));
 D.gaps.forEach(g=>rows.push(`<div class="row"><div class="l"><span>${esc(g.s)}</span><em>${g.n} из ${g.t} вакансий</em></div><div class="bar"><i style="width:${Math.round(g.n/g.t*100)}%"></i></div></div>`));
 $('list').innerHTML = rows.length ? rows.join('') : '<div class="empty">Пока пусто. Пришли боту вакансии.</div>';
+}
+
+// ---- запуск: данные от бота (?d=) → радар; иначе последний радар из облака Telegram; иначе анкета ----
+function decode(d){
+  try{
+    d = d.replace(/-/g,'+').replace(/_/g,'/'); while(d.length%4) d+='=';
+    const bytes = Uint8Array.from(atob(d), c=>c.charCodeAt(0));
+    return Object.assign({}, DEMO, JSON.parse(new TextDecoder().decode(bytes)));
+  }catch(e){ return null; }
+}
+function saveCache(k,v){ try{ tg && tg.CloudStorage ? tg.CloudStorage.setItem(k,v,()=>{}) : localStorage.setItem(k,v); }catch(e){} }
+function getCache(k,cb){ try{ if(tg && tg.CloudStorage) tg.CloudStorage.getItem(k,(e,v)=>cb(e?'':v)); else cb(localStorage.getItem(k)||''); }catch(e){ cb(''); } }
+function fromCache(cb){ getCache('last', v => { let o=null; try{ o = v ? Object.assign({}, DEMO, JSON.parse(v)) : null; }catch(e){} cb(o); }); }
+function showReport(D){ $('onb').hidden = true; $('report').hidden = false; render(D); }
+function showForm(){ $('report').hidden = true; $('onb').hidden = false; }
+function send(obj){
+  if(!tg || !tg.sendData){ alert('Открой приложение в Telegram через кнопку бота'); return false; }
+  tg.sendData(JSON.stringify(obj)); return true;  // приложение закроется, бот ответит в чате
+}
+const qs = new URLSearchParams(location.search);
+if(qs.get('demo')) showReport(DEMO);
+else if(qs.get('d')){
+  const N = decode(qs.get('d'));
+  if(!N) showForm();
+  else fromCache(C => {
+    // после проверки бот присылает данные без текста задания: берём его из сохранённого, пока навык тот же
+    if(C && N.current && !(N.steps||[]).length && C.current === N.current){ N.steps=C.steps; N.quest=C.quest; N.deliver=C.deliver; N.hours=C.hours; }
+    saveCache('last', JSON.stringify(N)); showReport(N);
+  });
+} else fromCache(C => C ? showReport(C) : showForm());
+
+// анкета: язык, черновик, отправка
+let LANG = 'ru';
+document.querySelectorAll('#lang button').forEach(b => b.onclick = () => {
+  LANG = b.dataset.v; document.querySelectorAll('#lang button').forEach(x => x.classList.toggle('on', x===b));
+});
+$('sendp').onclick = () => {
+  const o = {type:'profile', lang:LANG, country:$('country').value, city:$('city').value.trim(),
+             specialty:$('spec').value.trim(), months:$('months').value, have:$('have').value.trim()};
+  if(!o.city || !o.specialty){ $('err').textContent = 'Укажи город и кем хочешь стать'; return; }
+  if(!(+o.months > 0)){ $('err').textContent = 'Укажи число месяцев до выпуска'; return; }
+  $('err').textContent = ''; send(o);
+};
+// сдача результата
+$('res').oninput = () => { $('cnt').textContent = $('res').value.length + ' / 1500'; };
+$('sendr').onclick = () => {
+  const text = $('res').value.trim();
+  if(text.length < 20){ $('cnt').textContent = 'Опиши результат подробнее: минимум пара предложений'; return; }
+  send({type:'submit', text});
+};
 </script>
 </body>
 </html>
